@@ -16,6 +16,7 @@ import {
   calcInfinityApp,
   calcICICI,
   calcXflow,
+  calcRazorPay,
 } from "./calculation";
 
 const getCachedIDFCRate = unstable_cache(getIDFCRate, ["idfc-rate"], {
@@ -63,8 +64,13 @@ const fetchAllRates = (amtUSD: number) =>
     getCachedXflowRate(amtUSD),
   ]);
 
-export async function compareAllRates(amtUSD: number, wireFeeUSD = 20) {
+export async function compareAllRates(
+  amtUSD: number,
+  wireFeeUSD = 20,
+  intermediaryFeeUSD = 8,
+) {
   type Variant = "best" | "default" | "worst";
+  const netBankAmtUSD = Math.max(0, amtUSD - intermediaryFeeUSD);
   const results = await fetchAllRates(amtUSD);
 
   results.forEach((r, i) => {
@@ -84,6 +90,14 @@ export async function compareAllRates(amtUSD: number, wireFeeUSD = 20) {
   const xflowDetails = xflow.status === "fulfilled" ? xflow.value : null;
 
   const rawData = [
+    marketDetails
+      ? {
+          ...calcRazorPay(amtUSD, marketDetails.rate),
+          name: "Razorpay",
+          note: "Estimate using market rate",
+          status: "ok" as const,
+        }
+      : { name: "Razorpay", status: "error" as const },
     xflowDetails
       ? {
           ...calcXflow(
@@ -98,14 +112,14 @@ export async function compareAllRates(amtUSD: number, wireFeeUSD = 20) {
       : { name: "Xflow", status: "error" as const },
     idfcRate
       ? {
-          ...calcIDFC(amtUSD, idfcRate, wireFeeUSD),
+          ...calcIDFC(netBankAmtUSD, idfcRate, wireFeeUSD),
           name: "IDFC",
           status: "ok" as const,
         }
       : { name: "IDFC", status: "error" as const },
     iobRate
       ? {
-          ...calcIOB(amtUSD, iobRate, wireFeeUSD),
+          ...calcIOB(netBankAmtUSD, iobRate, wireFeeUSD),
           name: "IOB",
           status: "ok" as const,
         }
@@ -133,13 +147,24 @@ export async function compareAllRates(amtUSD: number, wireFeeUSD = 20) {
       : { name: "InfinityApp", status: "error" as const },
     marketDetails
       ? {
-          ...calcICICI(amtUSD, marketDetails.rate, wireFeeUSD),
+          ...calcICICI(netBankAmtUSD, marketDetails.rate, wireFeeUSD),
           name: "ICICI",
           note: "Toptal member only. Mid-market minus 8p markup",
           status: "ok" as const,
         }
       : { name: "ICICI", status: "error" as const },
   ];
+
+  rawData.forEach((item) => {
+    if (item.status !== "ok" || !["IDFC", "IOB", "ICICI"].includes(item.name)) return;
+    const feeINR = intermediaryFeeUSD * (item.breakdown.conversion?.ttBuyRate ?? 0);
+    item.totalFee = Number((item.totalFee + feeINR).toFixed(2));
+    item.effectiveRate = Number((item.receivingAmtINR / amtUSD).toFixed(4));
+    item.breakdown.intermediaryFee = {
+      description: "Intermediary bank fee",
+      amountUSD: intermediaryFeeUSD,
+    };
+  });
 
   const validData = rawData.filter((d) => d.status === "ok");
   const errorData = rawData.filter((d) => d.status === "error");

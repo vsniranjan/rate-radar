@@ -8,6 +8,10 @@ type CalculationResult = {
       description: string;
       amountUSD: number;
     };
+    intermediaryFee?: {
+      description: string;
+      amountUSD: number;
+    };
     conversion?: {
       description: string;
       amount: number;
@@ -16,6 +20,7 @@ type CalculationResult = {
     platformFee?: {
       description: string;
       amount: number;
+      amountUSD?: number;
     };
     additionalFees?: Array<{
       description: string;
@@ -154,6 +159,7 @@ export const calcSkydo = (amtUSD: number, rate: number): CalculationResult => {
     platformFee: {
       description: "Transaction fee",
       amount: transactionFee,
+      amountUSD: transactionFee / rate,
     },
     additionalFees: [
       {
@@ -169,6 +175,26 @@ export const calcSkydo = (amtUSD: number, rate: number): CalculationResult => {
     effectiveRate,
     feesExceedAmount: rawReceivingAmt < 0,
     breakdown,
+  };
+};
+
+export const calcRazorPay = (amtUSD: number, rate: number): CalculationResult => {
+  const amtINR = amtUSD * rate;
+  const platformFee = Number(Math.max(1000, amtINR * 0.01).toFixed(2));
+  const gst = Number((platformFee * gstRate).toFixed(2));
+  const totalFee = Number((platformFee + gst).toFixed(2));
+  const receivingAmtINR = Number(Math.max(0, amtINR - totalFee).toFixed(2));
+
+  return {
+    receivingAmtINR,
+    totalFee,
+    effectiveRate: Number((receivingAmtINR / amtUSD).toFixed(4)),
+    feesExceedAmount: totalFee > amtINR,
+    breakdown: {
+      conversion: { description: "Mid-market conversion", amount: amtINR },
+      platformFee: { description: "Platform fee", amount: platformFee },
+      additionalFees: [{ description: "GST on platform fee (18%)", amount: gst }],
+    },
   };
 };
 
@@ -216,8 +242,9 @@ export const calcIOB = (
   amtUSD: number,
   ttBuyRate: number,
   wireFeeUSD = defaultToptalWireRate,
+  intermediaryFeeUSD = 0,
 ): CalculationResult => {
-  const netAmtUSD = Math.max(0, amtUSD - wireFeeUSD);
+  const netAmtUSD = Math.max(0, amtUSD - wireFeeUSD - intermediaryFeeUSD);
   const amtINRUsingTTRate = netAmtUSD * ttBuyRate;
   const gstOnTaxableValue = calcBankCharges(amtINRUsingTTRate);
   const IRCFee = 250;
@@ -232,6 +259,10 @@ export const calcIOB = (
     preFee: {
       description: "Toptal Wire Fee",
       amountUSD: wireFeeUSD,
+    },
+    intermediaryFee: {
+      description: "Bank intermediary fee",
+      amountUSD: intermediaryFeeUSD,
     },
     conversion: {
       description: "Amount using TT Buy Rate",

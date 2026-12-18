@@ -8,9 +8,9 @@ import Link from "next/link";
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ amt?: string; wireFee?: string }>;
+  searchParams: Promise<{ amt?: string; wireFee?: string; intermediaryFee?: string }>;
 }) {
-  const { amt, wireFee } = await searchParams;
+  const { amt, wireFee, intermediaryFee } = await searchParams;
 
   const parsedAmt = Number(amt);
   const parsedWireFee = Number(wireFee);
@@ -26,6 +26,9 @@ export default async function Home({
     parsedWireFee >= 0
       ? wireFee
       : "20";
+  const intermediaryFeeParam =
+    typeof intermediaryFee === "string" && intermediaryFee !== "" &&
+    Number.isFinite(Number(intermediaryFee)) && Number(intermediaryFee) >= 0 ? intermediaryFee : "8";
 
   const amtUSD = Number(amtParam);
   const wireFeeUSD = Number(wireFeeParam);
@@ -44,21 +47,22 @@ export default async function Home({
       </header>
 
       <AmountInput
-        key={`${amtParam}-${wireFeeParam}`}
+        key={`${amtParam}-${wireFeeParam}-${intermediaryFeeParam}`}
         amtParam={amtParam}
         wireFeeParam={wireFeeParam}
+        intermediaryFeeParam={intermediaryFeeParam}
       />
 
       <section aria-label='Forex rate comparison results'>
         <Suspense
-          key={`${amtUSD}-${wireFeeUSD}`}
+          key={`${amtUSD}-${wireFeeUSD}-${intermediaryFeeParam}`}
           fallback={
             <p className='text-muted text-sm mt-14 mb-8 pl-2 animate-pulse'>
               Fetching latest rates…
             </p>
           }
         >
-          <ComparisonField amtUSD={amtUSD} wireFeeUSD={wireFeeUSD} />
+          <ComparisonField amtUSD={amtUSD} wireFeeUSD={wireFeeUSD} intermediaryFeeUSD={Number(intermediaryFeeParam)} />
         </Suspense>
       </section>
 

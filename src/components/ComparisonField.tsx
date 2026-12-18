@@ -5,10 +5,11 @@ import { compareAllRates } from "@/lib/compare";
 type Props = {
   amtUSD: number;
   wireFeeUSD: number;
+  intermediaryFeeUSD: number;
 };
 
-const ComparisonField = async ({ amtUSD, wireFeeUSD }: Props) => {
-  const content = await compareAllRates(amtUSD, wireFeeUSD);
+const ComparisonField = async ({ amtUSD, wireFeeUSD, intermediaryFeeUSD }: Props) => {
+  const content = await compareAllRates(amtUSD, wireFeeUSD, intermediaryFeeUSD);
 
   return (
     <>

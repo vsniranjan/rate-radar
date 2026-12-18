@@ -23,6 +23,10 @@ interface CardPropsOk {
       description: string;
       amountUSD: number;
     };
+    intermediaryFee?: {
+      description: string;
+      amountUSD: number;
+    };
     conversion?: {
       description: string;
       amount: number;
@@ -31,6 +35,7 @@ interface CardPropsOk {
     platformFee?: {
       description: string;
       amount: number;
+      amountUSD?: number;
     };
     additionalFees?: Array<{
       description: string;
@@ -143,16 +148,16 @@ export function ComparisonCard({ data }: ComparisonCardProps) {
           Fee breakdown
         </div>
 
-        {data.breakdown.preFee && (
-          <div className='flex justify-between items-center py-2 border-b border-black/10'>
+        {[data.breakdown.preFee, data.breakdown.intermediaryFee].map((fee) => fee && (
+          <div key={fee.description} className='flex justify-between items-center py-2 border-b border-black/10'>
             <p className='text-[13px] text-[#141f59] m-0!'>
-              {data.breakdown.preFee.description}
+              {fee.description}
             </p>
             <span className='text-[14px] font-medium text-brand-red'>
-              -${data.breakdown.preFee.amountUSD.toLocaleString("en-US")}
+              -${fee.amountUSD.toLocaleString("en-US")}
             </span>
           </div>
-        )}
+        ))}
 
         {data.breakdown.conversion && (
           <div className='flex justify-between items-center py-2 border-b border-black/10'>
@@ -185,6 +190,8 @@ export function ComparisonCard({ data }: ComparisonCardProps) {
               {data.breakdown.platformFee.amount.toLocaleString("en-IN", {
                 maximumFractionDigits: 0,
               })}
+              {data.breakdown.platformFee.amountUSD !== undefined &&
+                ` ($${data.breakdown.platformFee.amountUSD.toFixed(2)})`}
             </span>
           </div>
         )}
